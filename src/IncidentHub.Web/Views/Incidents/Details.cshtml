@@ -16,13 +16,25 @@
 <div class="row">
 <div class="col-lg-8">
     <h2 class="h5">Activity timeline</h2>
-    <ul class="list-group mb-3">
-    @foreach (var a in Model.Activities.OrderBy(a => a.Timestamp).ThenBy(a => a.Id))
-    {
-        <li class="list-group-item"><small class="text-muted">@a.Timestamp.ToString("yyyy-MM-dd HH:mm") UTC · @names.GetValueOrDefault(a.ActorId, "?") · @a.Type</small><br />
-            <span style="white-space:pre-wrap">@a.Message</span></li>
-    }
-    </ul>
+    @* Content is HTML-encoded up front because the component may render it as HTML. *@
+    <ejs-timeline id="activityTimeline" align="After" cssClass="mb-3">
+        <e-timeline-items>
+            @foreach (var a in Model.Activities.OrderBy(a => a.Timestamp).ThenBy(a => a.Id))
+            {
+                var icon = a.Type switch
+                {
+                    ActivityType.Resolved => "e-icons e-check",
+                    ActivityType.Reopened => "e-icons e-refresh",
+                    ActivityType.Commented => "e-icons e-comment-show",
+                    ActivityType.Assigned or ActivityType.Unassigned => "e-icons e-user",
+                    _ => "e-icons e-circle-info"
+                };
+                <e-timeline-item dotCss="@icon"
+                                 oppositeContent="@System.Net.WebUtility.HtmlEncode(a.Timestamp.ToString("yyyy-MM-dd HH:mm") + " UTC")"
+                                 content="@System.Net.WebUtility.HtmlEncode(names.GetValueOrDefault(a.ActorId, "?") + " — " + a.Message)"></e-timeline-item>
+            }
+        </e-timeline-items>
+    </ejs-timeline>
     <form asp-action="Comment" asp-route-id="@Model.Id" method="post">
         <label class="form-label" for="body">Add a comment</label>
         <textarea class="form-control mb-2" id="body" name="body" rows="3" required></textarea>

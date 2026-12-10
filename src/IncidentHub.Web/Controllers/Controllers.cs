@@ -9,6 +9,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace IncidentHub.Web.Controllers;
 
+public record IncidentRow(int Id, string Number, string Title, string Severity, string Status, string Assignee, DateTime CreatedAt);
+
+public record AuditRow(DateTime Timestamp, string Actor, string Action, string Entity, string? OldValues, string? NewValues);
+
 public abstract class AppController : Controller
 {
     protected Actor Me => new(User.FindFirstValue(ClaimTypes.NameIdentifier)!, User.Identity!.Name!,
@@ -31,8 +35,9 @@ public class IncidentsController(IncidentService svc, AppDbContext db) : AppCont
     public async Task<IActionResult> Index(IncidentStatus? status, Severity? severity, string? search, bool mine = false, bool unassigned = false)
     {
         var list = await svc.ListAsync(Me, new IncidentFilter(status, severity, mine ? Me.Id : null, search, unassigned));
-        ViewBag.Names = await Names();
-        return View(list);
+        var names = await Names();
+        return View(list.Select(i => new IncidentRow(i.Id, i.Number, i.Title, i.Severity.ToString(), i.Status.ToString(),
+            i.AssigneeId is null ? "Unassigned" : names.GetValueOrDefault(i.AssigneeId, "?"), i.CreatedAt)).ToList());
     }
 
     public async Task<IActionResult> Details(int id)
@@ -74,7 +79,7 @@ public class IncidentsController(IncidentService svc, AppDbContext db) : AppCont
 
     private async Task<IActionResult> Run(int id, Func<Task> action)
     {
-        try { await action(); }
+        try { await action(); TempData["Success"] = "Saved."; }
         catch (DomainException ex) { TempData["Error"] = ex.Message; }
         catch (ForbiddenException) { return Forbid(); }
         catch (DbUpdateConcurrencyException) { TempData["Error"] = "The incident was changed by someone else. Review it and try again."; }
@@ -118,13 +123,13 @@ public class NotificationsController(AppDbContext db) : AppController
 [Authorize(Roles = Roles.Leads)]
 public class AuditController(AppDbContext db) : AppController
 {
-    public async Task<IActionResult> Index(string? entityId, string? actor, int page = 1)
+    public async Task<IActionResult> Index(string? entityId, string? actor)
     {
         var q = db.AuditLogs.AsNoTracking().AsQueryable();
         if (!string.IsNullOrWhiteSpace(entityId)) q = q.Where(a => a.EntityId == entityId);
         if (!string.IsNullOrWhiteSpace(actor)) q = q.Where(a => a.ActorName == actor);
-        page = Math.Max(1, page);
-        return View(await q.OrderByDescending(a => a.Id).Skip((page - 1) * 50).Take(50).ToListAsync());
+        var rows = await q.OrderByDescending(a => a.Id).Take(5000).ToListAsync();
+        return View(rows.Select(a => new AuditRow(a.Timestamp, a.ActorName, a.Action, $"{a.EntityType} #{a.EntityId}", a.OldValues, a.NewValues)).ToList());
     }
 }
 

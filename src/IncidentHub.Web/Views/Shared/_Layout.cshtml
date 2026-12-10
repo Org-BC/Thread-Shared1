@@ -10,6 +10,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - IncidentHub</title>
     <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="https://cdn.syncfusion.com/ej2/35.2.17/fluent2.css" />
+    <script src="https://cdn.syncfusion.com/ej2/35.2.17/dist/ej2.min.js"></script>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
@@ -36,8 +38,29 @@
     </div>
 </nav>
 <main id="main" class="container pb-5">
-    @if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
     @RenderBody()
 </main>
+<ejs-toast id="appToast" timeOut="6000" showCloseButton="true">
+    <e-toast-position X="Right" Y="Top"></e-toast-position>
+</ejs-toast>
+@if (TempData["Error"] is string err)
+{
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var t = document.getElementById('appToast').ej2_instances[0];
+            t.show({ title: 'Action failed', content: @Json.Serialize(err), cssClass: 'e-toast-danger' });
+        });
+    </script>
+}
+@if (TempData["Success"] is string ok)
+{
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            var t = document.getElementById('appToast').ej2_instances[0];
+            t.show({ title: 'Done', content: @Json.Serialize(ok), cssClass: 'e-toast-success' });
+        });
+    </script>
+}
+<ejs-scripts></ejs-scripts>
 </body>
 </html>

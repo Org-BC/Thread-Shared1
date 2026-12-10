@@ -1,27 +1,41 @@
-@model List<Incident>
-@{ ViewData["Title"] = "Incidents"; var names = (Dictionary<string, string>)ViewBag.Names; }
-<h1 class="h3">Incidents</h1>
-<form method="get" class="row g-2 mb-3">
-    <div class="col-md-4"><input class="form-control" name="search" placeholder="Search title or description" aria-label="Search" value="@Context.Request.Query["search"]" /></div>
-    <div class="col-md-2"><select class="form-select" name="status" aria-label="Status"><option value="">Any status</option>
-        @foreach (var s in Enum.GetValues<IncidentStatus>()) { <option selected="@(Context.Request.Query["status"] == s.ToString())">@s</option> }</select></div>
-    <div class="col-md-2"><select class="form-select" name="severity" aria-label="Severity"><option value="">Any severity</option>
-        @foreach (var s in Enum.GetValues<Severity>()) { <option selected="@(Context.Request.Query["severity"] == s.ToString())">@s</option> }</select></div>
-    <div class="col-md-4">
-        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="mine" value="true" id="mine" checked="@(Context.Request.Query["mine"] == "true")" /><label class="form-check-label" for="mine">Mine</label></div>
-        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="unassigned" value="true" id="un" checked="@(Context.Request.Query["unassigned"] == "true")" /><label class="form-check-label" for="un">Unassigned</label></div>
-        <button class="btn btn-secondary">Filter</button>
+@model List<IncidentRow>
+@{
+    ViewData["Title"] = "Incidents";
+    var toolbar = new List<string> { "Search", "ExcelExport" };
+}
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h1 class="h3 mb-0">Incidents</h1>
+    <div class="btn-group" role="group" aria-label="Quick filters">
+        <a class="btn btn-sm btn-outline-dark" asp-action="Index">All</a>
+        <a class="btn btn-sm btn-outline-dark" asp-action="Index" asp-route-mine="true">Mine</a>
+        <a class="btn btn-sm btn-outline-dark" asp-action="Index" asp-route-unassigned="true">Unassigned</a>
     </div>
-</form>
-<table class="table table-hover align-middle">
-    <thead><tr><th>#</th><th>Title</th><th>Severity</th><th>Status</th><th>Assignee</th><th>Created</th></tr></thead>
-    <tbody>
-    @foreach (var i in Model)
-    {
-        <tr><td>@i.Number</td><td><a asp-action="Details" asp-route-id="@i.Id">@i.Title</a></td>
-            <td><partial name="_Severity" model="i.Severity" /></td><td>@i.Status</td>
-            <td>@(i.AssigneeId is null ? "—" : names.GetValueOrDefault(i.AssigneeId, "?"))</td><td>@i.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC</td></tr>
+</div>
+
+<ejs-grid id="incidentGrid" dataSource="@Model" allowPaging="true" allowSorting="true" allowFiltering="true"
+          allowExcelExport="true" toolbar="@toolbar" toolbarClick="toolbarClick" rowSelected="rowSelected">
+    <e-grid-pagesettings pageSize="15"></e-grid-pagesettings>
+    <e-grid-filtersettings type="Excel"></e-grid-filtersettings>
+    <e-grid-columns>
+        <e-grid-column field="Number" headerText="#" width="100" template="#numberTemplate"></e-grid-column>
+        <e-grid-column field="Title" headerText="Title" width="300"></e-grid-column>
+        <e-grid-column field="Severity" headerText="Severity" width="120" template="#severityTemplate"></e-grid-column>
+        <e-grid-column field="Status" headerText="Status" width="120"></e-grid-column>
+        <e-grid-column field="Assignee" headerText="Assignee" width="140"></e-grid-column>
+        <e-grid-column field="CreatedAt" headerText="Created (UTC)" type="datetime" format="yyyy-MM-dd HH:mm" width="160"></e-grid-column>
+    </e-grid-columns>
+</ejs-grid>
+
+<script id="numberTemplate" type="text/x-template">
+    <a href="/Incidents/Details/${Id}">${Number}</a>
+</script>
+<script id="severityTemplate" type="text/x-template">
+    <span class="sev sev-${Severity}">${Severity}</span>
+</script>
+<script>
+    function toolbarClick(args) {
+        var grid = document.getElementById('incidentGrid').ej2_instances[0];
+        if (args.item.id.indexOf('excelexport') > -1) grid.excelExport({ fileName: 'incidents.xlsx' });
     }
-    @if (Model.Count == 0) { <tr><td colspan="6" class="text-muted">No incidents found.</td></tr> }
-    </tbody>
-</table>
+    function rowSelected(args) { window.location.href = '/Incidents/Details/' + args.data.Id; }
+</script>

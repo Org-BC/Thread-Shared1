@@ -2,8 +2,13 @@
 @{
     ViewData["Title"] = "Dashboard";
     string Fmt(double? m) => m is null ? "—" : m < 120 ? $"{m:0} min" : $"{m / 60:0.0} h";
-    var maxDaily = Math.Max(1, Model.Daily.Max(d => Math.Max(d.Created, d.Resolved)));
-    var maxLoad = Math.Max(1, Model.Workload.Select(w => w.Open).DefaultIfEmpty(1).Max());
+    var daily = Model.Daily.Select(d => new DayBar(d.Day.ToString("MMM d"), d.Created, d.Resolved)).ToList();
+    var colors = new Dictionary<Severity, string> { [Severity.Sev1Critical] = "#dc3545", [Severity.Sev2High] = "#ffc107", [Severity.Sev3Medium] = "#0dcaf0", [Severity.Sev4Low] = "#6c757d" };
+    var openBySeverity = Model.BySeverity.Where(s => s.Open > 0).Select(s => new SevSlice(s.Severity.ToString(), s.Open, colors[s.Severity])).ToList();
+}
+@functions {
+    public record DayBar(string Day, int Created, int Resolved);
+    public record SevSlice(string Label, int Count, string Color);
 }
 <div class="d-flex justify-content-between align-items-center">
     <h1 class="h3">Dashboard</h1>
@@ -28,27 +33,37 @@
     }
     </tbody>
 </table>
-<div class="row">
+<div class="row g-3">
 <div class="col-lg-7">
-    <h2 class="h5">Created vs resolved per day</h2>
-    <div class="d-flex align-items-end gap-1" style="height:140px" role="img" aria-label="Bar chart of incidents created and resolved per day">
-    @foreach (var d in Model.Daily)
-    {
-        <div class="flex-fill d-flex align-items-end gap-0" title="@d.Day:MMM d — created @d.Created, resolved @d.Resolved">
-            <div class="bg-danger flex-fill" style="height:@(100 * d.Created / maxDaily)%"></div>
-            <div class="bg-success flex-fill" style="height:@(100 * d.Resolved / maxDaily)%"></div>
-        </div>
-    }
-    </div>
-    <small><span class="text-danger">■</span> created <span class="text-success">■</span> resolved</small>
+    <ejs-chart id="dailyChart" title="Created vs resolved per day" height="300">
+        <e-chart-primaryxaxis valueType="Category"></e-chart-primaryxaxis>
+        <e-chart-primaryyaxis minimum="0" interval="1"></e-chart-primaryyaxis>
+        <e-chart-legendsettings visible="true"></e-chart-legendsettings>
+        <e-chart-tooltipsettings enable="true" shared="true"></e-chart-tooltipsettings>
+        <e-series-collection>
+            <e-series dataSource="@daily" xName="Day" yName="Created" name="Created" type="Column" fill="#dc3545"></e-series>
+            <e-series dataSource="@daily" xName="Day" yName="Resolved" name="Resolved" type="Column" fill="#198754"></e-series>
+        </e-series-collection>
+    </ejs-chart>
 </div>
 <div class="col-lg-5">
-    <h2 class="h5">Workload</h2>
-    @foreach (var w in Model.Workload)
-    {
-        <div class="mb-1">@w.Name (@w.Open)<div class="progress" role="progressbar" aria-label="@w.Name open incidents"><div class="progress-bar" style="width:@(100 * w.Open / maxLoad)%"></div></div></div>
-    }
-    @if (Model.Workload.Count == 0) { <p class="text-muted">No assigned open incidents.</p> }
+    <ejs-accumulationchart id="severityChart" title="Open incidents by severity" height="300">
+        <e-accumulation-series-collection>
+            <e-accumulation-series dataSource="@openBySeverity" xName="Label" yName="Count" innerRadius="50%" pointColorMapping="Color">
+                <e-accumulationseries-datalabel visible="true" name="Count" position="Outside"></e-accumulationseries-datalabel>
+            </e-accumulation-series>
+        </e-accumulation-series-collection>
+        <e-accumulationchart-legendsettings visible="true"></e-accumulationchart-legendsettings>
+    </ejs-accumulationchart>
+</div>
+<div class="col-12">
+    <ejs-chart id="workloadChart" title="Workload (open incidents per assignee)" height="240">
+        <e-chart-primaryxaxis valueType="Category"></e-chart-primaryxaxis>
+        <e-chart-primaryyaxis minimum="0" interval="1"></e-chart-primaryyaxis>
+        <e-series-collection>
+            <e-series dataSource="@Model.Workload" xName="Name" yName="Open" type="Bar" fill="#0d6efd"></e-series>
+        </e-series-collection>
+    </ejs-chart>
 </div>
 </div>
 <h2 class="h5 mt-4">Needs attention</h2>
