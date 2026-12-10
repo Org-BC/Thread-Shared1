@@ -1,0 +1,7 @@
+.sev { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: .8rem; font-weight: 600; }
+.sev-Sev1Critical { background: #dc3545; color: #fff; }
+.sev-Sev2High { background: #ffc107; color: #000; }
+.sev-Sev3Medium { background: #0dcaf0; color: #000; }
+.sev-Sev4Low { background: #6c757d; color: #fff; }
+.e-grid .e-row { cursor: default; }
+#incidentGrid .e-row { cursor: pointer; }

@@ -1,0 +1,77 @@
+@model DashboardData
+@{
+    ViewData["Title"] = "Dashboard";
+    string Fmt(double? m) => m is null ? "—" : m < 120 ? $"{m:0} min" : $"{m / 60:0.0} h";
+    var daily = Model.Daily.Select(d => new DayBar(d.Day.ToString("MMM d"), d.Created, d.Resolved)).ToList();
+    var colors = new Dictionary<Severity, string> { [Severity.Sev1Critical] = "#dc3545", [Severity.Sev2High] = "#ffc107", [Severity.Sev3Medium] = "#0dcaf0", [Severity.Sev4Low] = "#6c757d" };
+    var openBySeverity = Model.BySeverity.Where(s => s.Open > 0).Select(s => new SevSlice(s.Severity.ToString(), s.Open, colors[s.Severity])).ToList();
+}
+@functions {
+    public record DayBar(string Day, int Created, int Resolved);
+    public record SevSlice(string Label, int Count, string Color);
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h1 class="h3">Dashboard</h1>
+    <div class="btn-group" role="group" aria-label="Date range">
+        @foreach (var d in new[] { 7, 30, 90 }) { <a class="btn btn-sm @(Model.Days == d ? "btn-dark" : "btn-outline-dark")" asp-route-days="@d">@d days</a> }
+    </div>
+</div>
+<div class="row g-3 my-1">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Open incidents</div><div class="display-6" id="m-open">@Model.TotalOpen</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Unassigned</div><div class="display-6">@Model.Unassigned</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Oldest open</div><div class="fs-5">@(Model.Oldest?.Number ?? "—")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Reopen rate</div><div class="display-6">@Model.ReopenRatePct.ToString("0")%</div></div></div></div>
+</div>
+<h2 class="h5 mt-4">By severity (last @Model.Days days)</h2>
+<table class="table">
+    <thead><tr><th>Severity</th><th>Open now</th><th>MTTA</th><th>MTTR</th><th>Resolved within target</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model.BySeverity)
+    {
+        <tr><td><partial name="_Severity" model="s.Severity" /></td><td>@s.Open</td><td>@Fmt(s.MttaMinutes)</td><td>@Fmt(s.MttrMinutes)</td>
+            <td>@(s.SlaCompliancePct is null ? "—" : $"{s.SlaCompliancePct:0}%")</td></tr>
+    }
+    </tbody>
+</table>
+<div class="row g-3">
+<div class="col-lg-7">
+    <ejs-chart id="dailyChart" title="Created vs resolved per day" height="300">
+        <e-chart-primaryxaxis valueType="Category"></e-chart-primaryxaxis>
+        <e-chart-primaryyaxis minimum="0" interval="1"></e-chart-primaryyaxis>
+        <e-chart-legendsettings visible="true"></e-chart-legendsettings>
+        <e-chart-tooltipsettings enable="true" shared="true"></e-chart-tooltipsettings>
+        <e-series-collection>
+            <e-series dataSource="@daily" xName="Day" yName="Created" name="Created" type="Column" fill="#dc3545"></e-series>
+            <e-series dataSource="@daily" xName="Day" yName="Resolved" name="Resolved" type="Column" fill="#198754"></e-series>
+        </e-series-collection>
+    </ejs-chart>
+</div>
+<div class="col-lg-5">
+    <ejs-accumulationchart id="severityChart" title="Open incidents by severity" height="300">
+        <e-accumulation-series-collection>
+            <e-accumulation-series dataSource="@openBySeverity" xName="Label" yName="Count" innerRadius="50%" pointColorMapping="Color">
+                <e-accumulationseries-datalabel visible="true" name="Count" position="Outside"></e-accumulationseries-datalabel>
+            </e-accumulation-series>
+        </e-accumulation-series-collection>
+        <e-accumulationchart-legendsettings visible="true"></e-accumulationchart-legendsettings>
+    </ejs-accumulationchart>
+</div>
+<div class="col-12">
+    <ejs-chart id="workloadChart" title="Workload (open incidents per assignee)" height="240">
+        <e-chart-primaryxaxis valueType="Category"></e-chart-primaryxaxis>
+        <e-chart-primaryyaxis minimum="0" interval="1"></e-chart-primaryyaxis>
+        <e-series-collection>
+            <e-series dataSource="@Model.Workload" xName="Name" yName="Open" type="Bar" fill="#0d6efd"></e-series>
+        </e-series-collection>
+    </ejs-chart>
+</div>
+</div>
+<h2 class="h5 mt-4">Needs attention</h2>
+<ul class="list-group">
+@foreach (var i in Model.NeedsAttention)
+{
+    <li class="list-group-item"><partial name="_Severity" model="i.Severity" /> <a asp-controller="Incidents" asp-action="Details" asp-route-id="@i.Id">@i.Number @i.Title</a>
+        <span class="text-muted">@i.Status @(i.AssigneeId is null ? "· unassigned" : "")</span></li>
+}
+@if (Model.NeedsAttention.Count == 0) { <li class="list-group-item text-muted">Nothing needs attention.</li> }
+</ul>

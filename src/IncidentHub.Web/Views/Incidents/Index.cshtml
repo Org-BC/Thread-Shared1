@@ -1,0 +1,41 @@
+@model List<IncidentRow>
+@{
+    ViewData["Title"] = "Incidents";
+    var toolbar = new List<string> { "Search", "ExcelExport" };
+}
+<div class="d-flex justify-content-between align-items-center mb-2">
+    <h1 class="h3 mb-0">Incidents</h1>
+    <div class="btn-group" role="group" aria-label="Quick filters">
+        <a class="btn btn-sm btn-outline-dark" asp-action="Index">All</a>
+        <a class="btn btn-sm btn-outline-dark" asp-action="Index" asp-route-mine="true">Mine</a>
+        <a class="btn btn-sm btn-outline-dark" asp-action="Index" asp-route-unassigned="true">Unassigned</a>
+    </div>
+</div>
+
+<ejs-grid id="incidentGrid" dataSource="@Model" allowPaging="true" allowSorting="true" allowFiltering="true"
+          allowExcelExport="true" toolbar="@toolbar" toolbarClick="toolbarClick" rowSelected="rowSelected">
+    <e-grid-pagesettings pageSize="15"></e-grid-pagesettings>
+    <e-grid-filtersettings type="Excel"></e-grid-filtersettings>
+    <e-grid-columns>
+        <e-grid-column field="Number" headerText="#" width="100" template="#numberTemplate"></e-grid-column>
+        <e-grid-column field="Title" headerText="Title" width="300"></e-grid-column>
+        <e-grid-column field="Severity" headerText="Severity" width="120" template="#severityTemplate"></e-grid-column>
+        <e-grid-column field="Status" headerText="Status" width="120"></e-grid-column>
+        <e-grid-column field="Assignee" headerText="Assignee" width="140"></e-grid-column>
+        <e-grid-column field="CreatedAt" headerText="Created (UTC)" type="datetime" format="yyyy-MM-dd HH:mm" width="160"></e-grid-column>
+    </e-grid-columns>
+</ejs-grid>
+
+<script id="numberTemplate" type="text/x-template">
+    <a href="/Incidents/Details/${Id}">${Number}</a>
+</script>
+<script id="severityTemplate" type="text/x-template">
+    <span class="sev sev-${Severity}">${Severity}</span>
+</script>
+<script>
+    function toolbarClick(args) {
+        var grid = document.getElementById('incidentGrid').ej2_instances[0];
+        if (args.item.id.indexOf('excelexport') > -1) grid.excelExport({ fileName: 'incidents.xlsx' });
+    }
+    function rowSelected(args) { window.location.href = '/Incidents/Details/' + args.data.Id; }
+</script>

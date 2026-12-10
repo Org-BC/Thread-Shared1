@@ -1,0 +1,6 @@
+@model Severity
+@{
+    var cls = Model switch { Severity.Sev1Critical => "bg-danger", Severity.Sev2High => "bg-warning text-dark", Severity.Sev3Medium => "bg-info text-dark", _ => "bg-secondary" };
+    var label = Model switch { Severity.Sev1Critical => "SEV1 Critical", Severity.Sev2High => "SEV2 High", Severity.Sev3Medium => "SEV3 Medium", _ => "SEV4 Low" };
+}
+<span class="badge @cls">@label</span>

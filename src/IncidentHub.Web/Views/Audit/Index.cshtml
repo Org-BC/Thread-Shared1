@@ -1,0 +1,32 @@
+@model List<AuditRow>
+@{
+    ViewData["Title"] = "Audit log";
+    var toolbar = new List<string> { "Search", "CsvExport", "ExcelExport" };
+}
+<h1 class="h3">Audit log</h1>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-3"><input class="form-control" name="entityId" placeholder="Entity id" aria-label="Entity id" value="@Context.Request.Query["entityId"]" /></div>
+    <div class="col-md-3"><input class="form-control" name="actor" placeholder="Actor name" aria-label="Actor name" value="@Context.Request.Query["actor"]" /></div>
+    <div class="col-auto"><button class="btn btn-secondary">Filter</button></div>
+</form>
+
+<ejs-grid id="auditGrid" dataSource="@Model" allowPaging="true" allowSorting="true" allowFiltering="true"
+          allowExcelExport="true" toolbar="@toolbar" toolbarClick="toolbarClick">
+    <e-grid-pagesettings pageSize="20"></e-grid-pagesettings>
+    <e-grid-filtersettings type="Excel"></e-grid-filtersettings>
+    <e-grid-columns>
+        <e-grid-column field="Timestamp" headerText="Time (UTC)" type="datetime" format="yyyy-MM-dd HH:mm:ss" width="170"></e-grid-column>
+        <e-grid-column field="Actor" headerText="Actor" width="110"></e-grid-column>
+        <e-grid-column field="Action" headerText="Action" width="130"></e-grid-column>
+        <e-grid-column field="Entity" headerText="Entity" width="120"></e-grid-column>
+        <e-grid-column field="OldValues" headerText="Old values" width="260"></e-grid-column>
+        <e-grid-column field="NewValues" headerText="New values" width="260"></e-grid-column>
+    </e-grid-columns>
+</ejs-grid>
+<script>
+    function toolbarClick(args) {
+        var grid = document.getElementById('auditGrid').ej2_instances[0];
+        if (args.item.id.indexOf('excelexport') > -1) grid.excelExport({ fileName: 'audit-log.xlsx' });
+        if (args.item.id.indexOf('csvexport') > -1) grid.csvExport({ fileName: 'audit-log.csv' });
+    }
+</script>
