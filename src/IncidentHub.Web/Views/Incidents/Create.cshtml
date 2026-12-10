@@ -1,0 +1,16 @@
+@{ ViewData["Title"] = "Report incident"; }
+<h1 class="h3">Report an incident</h1>
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<form method="post" class="col-md-8">
+    <div class="mb-3"><label class="form-label" for="title">Title</label><input class="form-control" id="title" name="title" maxlength="200" required /></div>
+    <div class="mb-3"><label class="form-label" for="description">Description</label><textarea class="form-control" id="description" name="description" rows="5"></textarea></div>
+    <div class="row">
+        <div class="col-md-6 mb-3"><label class="form-label" for="category">Category</label><input class="form-control" id="category" name="category" value="General" /></div>
+        <div class="col-md-6 mb-3"><label class="form-label" for="severity">Severity</label>
+            <select class="form-select" id="severity" name="severity">
+                <option value="Sev1Critical">SEV1 Critical</option><option value="Sev2High">SEV2 High</option>
+                <option value="Sev3Medium" selected>SEV3 Medium</option><option value="Sev4Low">SEV4 Low</option>
+            </select></div>
+    </div>
+    <button class="btn btn-primary">Create incident</button>
+</form>

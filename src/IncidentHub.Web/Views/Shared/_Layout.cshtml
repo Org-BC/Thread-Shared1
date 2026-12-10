@@ -1,0 +1,43 @@
+@inject AppDbContext Db
+@{
+    var uid = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+    var unread = User.Identity?.IsAuthenticated == true ? Db.Notifications.Count(n => n.UserId == uid && !n.IsRead) : 0;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - IncidentHub</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/dist/css/bootstrap.min.css" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+<a class="visually-hidden-focusable" href="#main">Skip to content</a>
+<nav class="navbar navbar-expand-md navbar-dark bg-dark mb-4">
+    <div class="container">
+        <a class="navbar-brand" asp-controller="Dashboard" asp-action="Index">IncidentHub</a>
+        @if (User.Identity?.IsAuthenticated == true)
+        {
+            <ul class="navbar-nav me-auto">
+                @if (User.IsInRole(Roles.Reporter) == false) { <li class="nav-item"><a class="nav-link" asp-controller="Dashboard" asp-action="Index">Dashboard</a></li> }
+                <li class="nav-item"><a class="nav-link" asp-controller="Incidents" asp-action="Index">Incidents</a></li>
+                <li class="nav-item"><a class="nav-link" asp-controller="Incidents" asp-action="Create">Report incident</a></li>
+                @if (User.IsInRole(Roles.Manager) || User.IsInRole(Roles.Admin)) { <li class="nav-item"><a class="nav-link" asp-controller="Audit" asp-action="Index">Audit log</a></li> }
+            </ul>
+            <a class="btn btn-sm btn-outline-light me-2" asp-controller="Notifications" asp-action="Index" aria-label="Notifications, @unread unread">
+                Notifications @if (unread > 0) { <span class="badge bg-danger">@unread</span> }
+            </a>
+            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                <span class="text-light me-2">@User.Identity.Name</span>
+                <button class="btn btn-sm btn-outline-secondary">Sign out</button>
+            </form>
+        }
+    </div>
+</nav>
+<main id="main" class="container pb-5">
+    @if (TempData["Error"] is string err) { <div class="alert alert-danger" role="alert">@err</div> }
+    @RenderBody()
+</main>
+</body>
+</html>

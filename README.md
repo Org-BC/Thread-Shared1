@@ -1,0 +1,15 @@
+# IncidentHub
+
+Incident management platform on ASP.NET Core 8 (MVC + Identity + EF Core). See [docs/INCIDENT-PLATFORM-SPEC.md](docs/INCIDENT-PLATFORM-SPEC.md).
+
+- `src/IncidentHub.Domain`: Incident aggregate and state machine (no dependencies)
+- `src/IncidentHub.Web`: web app, services (incidents, dashboard), EF Core context with automatic audit logging
+- `tests/IncidentHub.Tests`: domain and service tests
+
+Run: `dotnet run --project src/IncidentHub.Web`. In Development it seeds users `admin`, `manager`, `responder`, `responder2` and `reporter`, all with password `Passw0rd!demo`. Never enable seeding in production. Test: `dotnet test`.
+Config: `ConnectionStrings:Default` (SQLite by default; swap the provider in `Program.cs` for SQL Server).
+
+## Implemented vs spec
+Done: create/track/search, severity with reason, assignment, acknowledge/start/resolve/close/reopen, timeline and comments, dashboard (MTTA, MTTR, SLA, reopen rate, workload, needs attention), in-app notifications, audit log (incident changes and logins), role-based access, optimistic concurrency.
+
+Not yet: email delivery, SignalR live updates, outbox, REST/JWT API, EF migrations (uses `EnsureCreated`), audit CSV export, notification preferences, auto-close job.

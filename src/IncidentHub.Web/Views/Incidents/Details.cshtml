@@ -1,0 +1,75 @@
+@model Incident
+@{
+    ViewData["Title"] = Model.Number;
+    var names = (Dictionary<string, string>)ViewBag.Names;
+    var responders = (List<AppUser>)ViewBag.Responders;
+    var me = (Actor)ViewBag.Me;
+    var closedish = Model.Status is IncidentStatus.Resolved or IncidentStatus.Closed;
+}
+<h1 class="h3">@Model.Number — @Model.Title</h1>
+<p><partial name="_Severity" model="Model.Severity" /> <span class="badge bg-dark">@Model.Status</span>
+   Reported by @names.GetValueOrDefault(Model.ReportedById, "?") · Assignee: @(Model.AssigneeId is null ? "unassigned" : names.GetValueOrDefault(Model.AssigneeId, "?"))
+   @if (Model.ReopenCount > 0) { <span class="text-muted">· reopened @Model.ReopenCount×</span> }</p>
+<p style="white-space:pre-wrap">@Model.Description</p>
+@if (Model.ResolutionSummary != null) { <div class="alert alert-success"><strong>Resolution:</strong> @Model.ResolutionSummary</div> }
+
+<div class="row">
+<div class="col-lg-8">
+    <h2 class="h5">Activity timeline</h2>
+    <ul class="list-group mb-3">
+    @foreach (var a in Model.Activities.OrderBy(a => a.Timestamp).ThenBy(a => a.Id))
+    {
+        <li class="list-group-item"><small class="text-muted">@a.Timestamp.ToString("yyyy-MM-dd HH:mm") UTC · @names.GetValueOrDefault(a.ActorId, "?") · @a.Type</small><br />
+            <span style="white-space:pre-wrap">@a.Message</span></li>
+    }
+    </ul>
+    <form asp-action="Comment" asp-route-id="@Model.Id" method="post">
+        <label class="form-label" for="body">Add a comment</label>
+        <textarea class="form-control mb-2" id="body" name="body" rows="3" required></textarea>
+        <button class="btn btn-primary">Comment</button>
+    </form>
+</div>
+<div class="col-lg-4">
+    <h2 class="h5">Actions</h2>
+    @if (me.IsStaff && !closedish)
+    {
+        <form asp-action="Assign" asp-route-id="@Model.Id" method="post" class="mb-3">
+            <label class="form-label" for="assigneeId">Assign to</label>
+            <select class="form-select mb-2" id="assigneeId" name="assigneeId">
+                @foreach (var u in responders.Where(u => me.IsLead || u.Id == me.Id)) { <option value="@u.Id" selected="@(u.Id == Model.AssigneeId)">@u.DisplayName</option> }
+            </select>
+            <button class="btn btn-outline-primary btn-sm">Assign</button>
+        </form>
+        <div class="d-flex gap-2 mb-3">
+            @if (Model.Status == IncidentStatus.Open) { <form asp-action="Acknowledge" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-secondary btn-sm">Acknowledge</button></form> }
+            @if (Model.Status == IncidentStatus.Acknowledged) { <form asp-action="StartWork" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-secondary btn-sm">Start work</button></form> }
+            @if (me.IsLead && Model.AssigneeId != null) { <form asp-action="Unassign" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-secondary btn-sm">Unassign</button></form> }
+        </div>
+        <form asp-action="ChangeSeverity" asp-route-id="@Model.Id" method="post" class="mb-3">
+            <label class="form-label" for="severity">Severity</label>
+            <select class="form-select mb-2" id="severity" name="severity">
+                @foreach (var s in Enum.GetValues<Severity>()) { <option value="@s" selected="@(s == Model.Severity)">@s</option> }
+            </select>
+            <input class="form-control mb-2" name="reason" placeholder="Reason" aria-label="Reason for severity change" required />
+            <button class="btn btn-outline-primary btn-sm">Change severity</button>
+        </form>
+    }
+    @if (me.IsStaff && Model.Status is not (IncidentStatus.Resolved or IncidentStatus.Closed))
+    {
+        <form asp-action="Resolve" asp-route-id="@Model.Id" method="post" class="mb-3">
+            <label class="form-label" for="summary">Resolution summary</label>
+            <textarea class="form-control mb-2" id="summary" name="summary" rows="2" required></textarea>
+            <button class="btn btn-success btn-sm">Resolve</button>
+        </form>
+    }
+    @if (closedish)
+    {
+        <form asp-action="Reopen" asp-route-id="@Model.Id" method="post" class="mb-3">
+            <label class="form-label" for="reason">Reopen reason</label>
+            <textarea class="form-control mb-2" id="reason" name="reason" rows="2" required></textarea>
+            <button class="btn btn-warning btn-sm">Reopen</button>
+        </form>
+        @if (me.IsLead && Model.Status == IncidentStatus.Resolved) { <form asp-action="Close" asp-route-id="@Model.Id" method="post"><button class="btn btn-outline-dark btn-sm">Close incident</button></form> }
+    }
+</div>
+</div>

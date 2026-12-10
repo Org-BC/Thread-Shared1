@@ -1,0 +1,62 @@
+@model DashboardData
+@{
+    ViewData["Title"] = "Dashboard";
+    string Fmt(double? m) => m is null ? "—" : m < 120 ? $"{m:0} min" : $"{m / 60:0.0} h";
+    var maxDaily = Math.Max(1, Model.Daily.Max(d => Math.Max(d.Created, d.Resolved)));
+    var maxLoad = Math.Max(1, Model.Workload.Select(w => w.Open).DefaultIfEmpty(1).Max());
+}
+<div class="d-flex justify-content-between align-items-center">
+    <h1 class="h3">Dashboard</h1>
+    <div class="btn-group" role="group" aria-label="Date range">
+        @foreach (var d in new[] { 7, 30, 90 }) { <a class="btn btn-sm @(Model.Days == d ? "btn-dark" : "btn-outline-dark")" asp-route-days="@d">@d days</a> }
+    </div>
+</div>
+<div class="row g-3 my-1">
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Open incidents</div><div class="display-6" id="m-open">@Model.TotalOpen</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Unassigned</div><div class="display-6">@Model.Unassigned</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Oldest open</div><div class="fs-5">@(Model.Oldest?.Number ?? "—")</div></div></div></div>
+    <div class="col-md-3"><div class="card"><div class="card-body"><div class="text-muted">Reopen rate</div><div class="display-6">@Model.ReopenRatePct.ToString("0")%</div></div></div></div>
+</div>
+<h2 class="h5 mt-4">By severity (last @Model.Days days)</h2>
+<table class="table">
+    <thead><tr><th>Severity</th><th>Open now</th><th>MTTA</th><th>MTTR</th><th>Resolved within target</th></tr></thead>
+    <tbody>
+    @foreach (var s in Model.BySeverity)
+    {
+        <tr><td><partial name="_Severity" model="s.Severity" /></td><td>@s.Open</td><td>@Fmt(s.MttaMinutes)</td><td>@Fmt(s.MttrMinutes)</td>
+            <td>@(s.SlaCompliancePct is null ? "—" : $"{s.SlaCompliancePct:0}%")</td></tr>
+    }
+    </tbody>
+</table>
+<div class="row">
+<div class="col-lg-7">
+    <h2 class="h5">Created vs resolved per day</h2>
+    <div class="d-flex align-items-end gap-1" style="height:140px" role="img" aria-label="Bar chart of incidents created and resolved per day">
+    @foreach (var d in Model.Daily)
+    {
+        <div class="flex-fill d-flex align-items-end gap-0" title="@d.Day:MMM d — created @d.Created, resolved @d.Resolved">
+            <div class="bg-danger flex-fill" style="height:@(100 * d.Created / maxDaily)%"></div>
+            <div class="bg-success flex-fill" style="height:@(100 * d.Resolved / maxDaily)%"></div>
+        </div>
+    }
+    </div>
+    <small><span class="text-danger">■</span> created <span class="text-success">■</span> resolved</small>
+</div>
+<div class="col-lg-5">
+    <h2 class="h5">Workload</h2>
+    @foreach (var w in Model.Workload)
+    {
+        <div class="mb-1">@w.Name (@w.Open)<div class="progress" role="progressbar" aria-label="@w.Name open incidents"><div class="progress-bar" style="width:@(100 * w.Open / maxLoad)%"></div></div></div>
+    }
+    @if (Model.Workload.Count == 0) { <p class="text-muted">No assigned open incidents.</p> }
+</div>
+</div>
+<h2 class="h5 mt-4">Needs attention</h2>
+<ul class="list-group">
+@foreach (var i in Model.NeedsAttention)
+{
+    <li class="list-group-item"><partial name="_Severity" model="i.Severity" /> <a asp-controller="Incidents" asp-action="Details" asp-route-id="@i.Id">@i.Number @i.Title</a>
+        <span class="text-muted">@i.Status @(i.AssigneeId is null ? "· unassigned" : "")</span></li>
+}
+@if (Model.NeedsAttention.Count == 0) { <li class="list-group-item text-muted">Nothing needs attention.</li> }
+</ul>

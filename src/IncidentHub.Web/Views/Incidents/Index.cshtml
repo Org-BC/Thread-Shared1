@@ -1,0 +1,27 @@
+@model List<Incident>
+@{ ViewData["Title"] = "Incidents"; var names = (Dictionary<string, string>)ViewBag.Names; }
+<h1 class="h3">Incidents</h1>
+<form method="get" class="row g-2 mb-3">
+    <div class="col-md-4"><input class="form-control" name="search" placeholder="Search title or description" aria-label="Search" value="@Context.Request.Query["search"]" /></div>
+    <div class="col-md-2"><select class="form-select" name="status" aria-label="Status"><option value="">Any status</option>
+        @foreach (var s in Enum.GetValues<IncidentStatus>()) { <option selected="@(Context.Request.Query["status"] == s.ToString())">@s</option> }</select></div>
+    <div class="col-md-2"><select class="form-select" name="severity" aria-label="Severity"><option value="">Any severity</option>
+        @foreach (var s in Enum.GetValues<Severity>()) { <option selected="@(Context.Request.Query["severity"] == s.ToString())">@s</option> }</select></div>
+    <div class="col-md-4">
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="mine" value="true" id="mine" checked="@(Context.Request.Query["mine"] == "true")" /><label class="form-check-label" for="mine">Mine</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="unassigned" value="true" id="un" checked="@(Context.Request.Query["unassigned"] == "true")" /><label class="form-check-label" for="un">Unassigned</label></div>
+        <button class="btn btn-secondary">Filter</button>
+    </div>
+</form>
+<table class="table table-hover align-middle">
+    <thead><tr><th>#</th><th>Title</th><th>Severity</th><th>Status</th><th>Assignee</th><th>Created</th></tr></thead>
+    <tbody>
+    @foreach (var i in Model)
+    {
+        <tr><td>@i.Number</td><td><a asp-action="Details" asp-route-id="@i.Id">@i.Title</a></td>
+            <td><partial name="_Severity" model="i.Severity" /></td><td>@i.Status</td>
+            <td>@(i.AssigneeId is null ? "—" : names.GetValueOrDefault(i.AssigneeId, "?"))</td><td>@i.CreatedAt.ToString("yyyy-MM-dd HH:mm") UTC</td></tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="6" class="text-muted">No incidents found.</td></tr> }
+    </tbody>
+</table>
