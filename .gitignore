@@ -2,4 +2,6 @@ bin/
 obj/
 *.db
 *.db-*
+node_modules/
+dist/
 .vs/
