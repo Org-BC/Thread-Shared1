@@ -1,0 +1,175 @@
+openapi: 3.0.3
+info:
+  title: URL Shortener API
+  version: 1.0.0
+  description: In-memory URL shortener with expiry, click statistics and abuse protection.
+servers:
+  - url: http://localhost:3004
+paths:
+  /health:
+    get:
+      summary: Health check (not rate limited)
+      responses:
+        "200":
+          description: Service is up
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+  /api/links:
+    post:
+      summary: Create a short link
+      description: Rate limited to 10 requests per minute per client IP.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateLinkRequest"
+      responses:
+        "201":
+          description: Link created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreatedLink"
+        "400": { $ref: "#/components/responses/ValidationError" }
+        "409":
+          description: Alias already in use
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "413":
+          description: Body larger than 10 kB
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "422":
+          description: Long URL is blocked (url_blocked)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+        "503":
+          description: Could not generate a unique code after 5 attempts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+  /api/links/{code}/stats:
+    get:
+      summary: Get link statistics
+      parameters:
+        - $ref: "#/components/parameters/Code"
+      responses:
+        "200":
+          description: Link statistics (also for expired links)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LinkStats"
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /api/links/{code}:
+    delete:
+      summary: Delete a link
+      parameters:
+        - $ref: "#/components/parameters/Code"
+      responses:
+        "204":
+          description: Link deleted
+        "404": { $ref: "#/components/responses/NotFound" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+  /{code}:
+    get:
+      summary: Redirect to the long URL (counts a click)
+      parameters:
+        - $ref: "#/components/parameters/Code"
+      responses:
+        "302":
+          description: Redirect to the long URL
+          headers:
+            Location:
+              schema: { type: string, format: uri }
+            Cache-Control:
+              schema: { type: string, example: no-store }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "410":
+          description: Link has expired
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Error" }
+        "429": { $ref: "#/components/responses/RateLimited" }
+components:
+  parameters:
+    Code:
+      name: code
+      in: path
+      required: true
+      schema: { type: string }
+  responses:
+    ValidationError:
+      description: Invalid request, with the list of field errors in details
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotFound:
+      description: Link not found
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    RateLimited:
+      description: Too many requests
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    CreateLinkRequest:
+      type: object
+      additionalProperties: false
+      required: [longUrl]
+      properties:
+        longUrl: { type: string, maxLength: 2048, example: "https://example.com/a/long/path" }
+        alias:
+          type: string
+          pattern: "^[A-Za-z0-9-]{3,30}$"
+          description: Custom code. Reserved words api, health, docs are not allowed.
+        expiresAt: { type: string, format: date-time }
+    Link:
+      type: object
+      required: [code, longUrl, createdAt, expiresAt, clicks]
+      properties:
+        code: { type: string }
+        longUrl: { type: string }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time, nullable: true }
+        clicks: { type: integer, minimum: 0 }
+    CreatedLink:
+      allOf:
+        - $ref: "#/components/schemas/Link"
+        - type: object
+          required: [shortUrl]
+          properties:
+            shortUrl: { type: string, format: uri }
+    LinkStats:
+      allOf:
+        - $ref: "#/components/schemas/Link"
+        - type: object
+          required: [expired]
+          properties:
+            expired: { type: boolean }
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+            details: { type: array, items: { type: object } }
