@@ -165,6 +165,8 @@ describe('add item', () => {
     await fill(user);
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/sku already exists/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Item name/)).toHaveValue('Gadget');
+    expect(screen.getByLabelText(/^New quantity/)).toHaveValue(4);
   });
 });
 
