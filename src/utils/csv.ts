@@ -12,7 +12,8 @@ const COLUMNS: [string, keyof InventoryItem][] = [
 ];
 
 function escapeField(value: string | number): string {
-  const s = String(value);
+  let s = String(value);
+  if (/^[=+\-@]/.test(s)) s = `'${s}`;
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 

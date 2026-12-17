@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { api as defaultApi, type Api } from './api/client';
 import AddItemForm from './components/AddItemForm';
+import ConfirmDialog from './components/ConfirmDialog';
 import InventoryTable from './components/InventoryTable';
 import styles from './components/InventoryTable.module.css';
 import type { EditableField, InventoryItem, NewItem } from './types';
@@ -16,6 +17,7 @@ export default function App({ api = defaultApi }: { api?: Api }) {
   const [sort, setSort] = useState<Sort | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<InventoryItem[] | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -47,9 +49,8 @@ export default function App({ api = defaultApi }: { api?: Api }) {
   };
 
   const remove = async (targets: InventoryItem[]) => {
+    setPendingDelete(null);
     if (targets.length === 0) return;
-    const label = targets.length === 1 ? '1 item' : `${targets.length} items`;
-    if (!window.confirm(`Delete ${label}?`)) return;
     setDeleteError(null);
     const results = await Promise.allSettled(targets.map((t) => api.deleteItem(t.id)));
     const ok = new Set<string>();
@@ -88,9 +89,14 @@ export default function App({ api = defaultApi }: { api?: Api }) {
         <label>
           <input type="checkbox" checked={lowOnly} onChange={(e) => setLowOnly(e.target.checked)} /> Low stock only
         </label>
-        <button type="button" onClick={() => remove(selectedItems)} disabled={selectedItems.length === 0}>
-          Delete selected
-        </button>
+        {selectedItems.length > 0 && (
+          <>
+            <span role="status">{selectedItems.length} selected</span>
+            <button type="button" onClick={() => setPendingDelete(selectedItems)}>
+              Delete selected
+            </button>
+          </>
+        )}
         <button type="button" onClick={() => downloadCsv(rows)} disabled={rows.length === 0}>
           Export CSV
         </button>
@@ -115,10 +121,20 @@ export default function App({ api = defaultApi }: { api?: Api }) {
             onToggle={toggle}
             onToggleAll={toggleAll}
             onEdit={edit}
-            onDelete={(item) => remove([item])}
+            onDelete={(item) => setPendingDelete([item])}
           />
           {rows.length === 0 && <p>No items found</p>}
+          <p>
+            Showing {rows.length} of {items.length}
+          </p>
         </>
+      )}
+      {pendingDelete && (
+        <ConfirmDialog
+          title={pendingDelete.length === 1 ? `Delete ${pendingDelete[0].name}?` : `Delete ${pendingDelete.length} selected items?`}
+          onConfirm={() => void remove(pendingDelete)}
+          onCancel={() => setPendingDelete(null)}
+        />
       )}
     </main>
   );

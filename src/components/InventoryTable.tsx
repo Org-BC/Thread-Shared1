@@ -29,6 +29,7 @@ interface Props {
 
 export default function InventoryTable({ rows, selected, sort, onSortChange, onToggle, onToggleAll, onEdit, onDelete }: Props) {
   const allSelected = rows.length > 0 && rows.every((r) => selected.has(r.id));
+  const someSelected = !allSelected && rows.some((r) => selected.has(r.id));
   return (
     <table className={styles.table}>
       <thead>
@@ -38,6 +39,9 @@ export default function InventoryTable({ rows, selected, sort, onSortChange, onT
               type="checkbox"
               aria-label="Select all visible items"
               checked={allSelected}
+              ref={(el) => {
+                if (el) el.indeterminate = someSelected;
+              }}
               onChange={(e) => onToggleAll(e.target.checked)}
             />
             <span> Select</span>

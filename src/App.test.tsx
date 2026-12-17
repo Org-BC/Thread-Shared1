@@ -171,39 +171,75 @@ describe('add item', () => {
 });
 
 describe('delete', () => {
+  const confirmBtn = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete' });
   it('deletes a single row after confirmation', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     const user = await setup();
     await user.click(screen.getByRole('button', { name: 'Delete Laptop' }));
-    expect(window.confirm).toHaveBeenCalledWith('Delete 1 item?');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Delete Laptop?');
+    await user.click(confirmBtn());
     expect(api.deleteItem).toHaveBeenCalledWith('a');
     await waitFor(() => expect(screen.queryByText('Laptop')).toBeNull());
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
   it('sends nothing when cancelled', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(false);
     const user = await setup();
     await user.click(screen.getByRole('button', { name: 'Delete Laptop' }));
+    await user.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(api.deleteItem).not.toHaveBeenCalled();
   });
-  it('enables Delete selected only with a selection; select-all selects visible rows', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('closes on Esc and returns focus to the opening button', async () => {
     const user = await setup();
-    const del = screen.getByRole('button', { name: 'Delete selected' });
-    expect(del).toBeDisabled();
-    await user.type(screen.getByLabelText('Search'), 'o'); // Laptop, Robot (Chair, "big" has no o? contains none)
+    const opener = screen.getByRole('button', { name: 'Delete Laptop' });
+    await user.click(opener);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(opener).toHaveFocus();
+    expect(api.deleteItem).not.toHaveBeenCalled();
+  });
+  it('hides Delete selected without a selection; select-all selects visible rows', async () => {
+    const user = await setup();
+    expect(screen.queryByRole('button', { name: 'Delete selected' })).toBeNull();
+    expect(screen.queryByText(/ selected$/)).toBeNull();
+    await user.type(screen.getByLabelText('Search'), 'o'); // Laptop, Robot
     await user.click(screen.getByLabelText('Select all visible items'));
-    expect(del).toBeEnabled();
-    await user.click(del);
-    expect(window.confirm).toHaveBeenCalledWith('Delete 2 items?');
+    expect(screen.getByText('2 selected')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete selected' }));
+    expect(screen.getByRole('dialog')).toHaveTextContent('Delete 2 selected items?');
+    await user.click(confirmBtn());
     expect(api.deleteItem).toHaveBeenCalledTimes(2);
   });
+  it('shows the selected count and a mixed header checkbox', async () => {
+    const user = await setup();
+    const header = screen.getByLabelText('Select all visible items') as HTMLInputElement;
+    await user.click(screen.getByLabelText('Select Laptop'));
+    expect(screen.getByText('1 selected')).toBeInTheDocument();
+    expect(header.indeterminate).toBe(true);
+    expect(header.checked).toBe(false);
+    await user.click(header);
+    expect(header.indeterminate).toBe(false);
+    expect(header.checked).toBe(true);
+    expect(screen.getByText('3 selected')).toBeInTheDocument();
+    await user.click(header);
+    expect(screen.queryByRole('button', { name: 'Delete selected' })).toBeNull();
+  });
+  it('shows Showing X of Y and keeps it right after filter and delete', async () => {
+    const user = await setup();
+    expect(screen.getByText('Showing 3 of 3')).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Low stock only'));
+    expect(screen.getByText('Showing 2 of 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete Robot' }));
+    await user.click(confirmBtn());
+    expect(await screen.findByText('Showing 1 of 2')).toBeInTheDocument();
+  });
   it('keeps failed rows selected and names their SKUs', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
     api.deleteItem.mockImplementation((id: string) => (id === 'b' ? Promise.reject(new Error('x')) : Promise.resolve()));
     const user = await setup();
     await user.click(screen.getByLabelText('Select Laptop'));
     await user.click(screen.getByLabelText('Select Robot'));
     await user.click(screen.getByRole('button', { name: 'Delete selected' }));
+    await user.click(confirmBtn());
     expect(await screen.findByText(/Could not delete: TOYS-001/)).toBeInTheDocument();
     expect(screen.queryByText('Laptop')).toBeNull();
     expect(screen.getByLabelText('Select Robot')).toBeChecked();
@@ -239,12 +275,21 @@ describe('search, sort, filter', () => {
 });
 
 describe('CSV export', () => {
-  it('escapes per RFC 4180 with raw values', () => {
-    expect(itemsToCsv([C, A])).toBe(
+  it('escapes commas, quotes and line breaks per RFC 4180', () => {
+    const multi = mk({ id: 'm', sku: 'M-1', name: 'Line\nbreak' });
+    expect(itemsToCsv([C, A, multi])).toBe(
       'SKU,Name,Category,Quantity,Reorder Level,Unit Price,Status,Last Updated\r\n' +
         'FURN-001,"Chair, ""big""",Furniture,0,5,100,Out of Stock,2024-06-01T09:00:00.000Z\r\n' +
-        'ELEC-001,Laptop,Electronics,20,5,1299,In Stock,2024-06-01T09:00:00.000Z\r\n',
+        'ELEC-001,Laptop,Electronics,20,5,1299,In Stock,2024-06-01T09:00:00.000Z\r\n' +
+        'M-1,"Line\nbreak",Toys,10,5,1,In Stock,2024-06-01T09:00:00.000Z\r\n',
     );
+  });
+  it.each(['=', '+', '-', '@'])('prefixes a cell starting with %s with a single quote', (ch) => {
+    const row = itemsToCsv([mk({ name: `${ch}SUM(A1)` })]).split('\r\n')[1];
+    expect(row).toBe(`SKU,'${ch}SUM(A1),Toys,10,5,1,In Stock,2024-06-01T09:00:00.000Z`);
+  });
+  it('prefixes then quotes a formula cell that also has a comma', () => {
+    expect(itemsToCsv([mk({ name: '=1,2' })])).toContain(`"'=1,2"`);
   });
   it('exports only visible rows as inventory.csv and disables when none', async () => {
     let captured: Blob | undefined;

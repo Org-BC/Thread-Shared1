@@ -1,7 +1,7 @@
 {
   "name": "thread-shared1",
   "version": "1.0.0",
-  "description": "Incident management platform on ASP.NET Core 8 (MVC + Identity + EF Core). See [docs/INCIDENT-PLATFORM-SPEC.md](docs/INCIDENT-PLATFORM-SPEC.md).",
+  "description": "Inventory Stock Tracker UI: React 18 + TypeScript + Vite table with inline editing, bulk delete, search, sort and CSV export.",
   "main": "index.js",
   "directories": {
     "doc": "docs",
