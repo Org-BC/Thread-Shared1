@@ -1,3 +1,23 @@
+# Inventory Stock Tracker UI
+
+React 18 + TypeScript + Vite table UI at the repository root: inline editing, add, single and multi-row delete, search, sort, low-stock filter and CSV export of visible rows. It talks to the separate inventory REST API (Thread-Shared2); there is no build-time dependency on it.
+
+Setup and run (Node 20+):
+```
+npm install
+cp .env.example .env   # optional: only needed to change the API URL
+npm run dev            # http://localhost:5173
+npm test               # Vitest + React Testing Library, API client mocked (no API needed)
+npm run build          # tsc --noEmit + vite build
+```
+`VITE_API_BASE_URL` sets the API URL (default `http://localhost:3002`; see `.env.example`). Start the API from Thread-Shared2 first (it allows CORS from `http://localhost:5173`).
+
+Features: double-click or press Enter on Name, Quantity, Reorder Level or Unit Price to edit (Enter saves, Esc cancels); add item form; Delete and multi-select "Delete selected" with a confirmation dialog (Esc closes it and returns focus); search by name or SKU; sortable columns; "Low stock only" filter; "Showing X of Y"; "Export CSV" of the visible rows (cells starting with `=`, `+`, `-` or `@` get a leading `'`).
+
+Code: `src/api/client.ts` (API client), `src/components/`, `src/utils/` (validation, sort/filter, CSV).
+
+---
+
 # IncidentHub
 
 Incident management platform on ASP.NET Core 8 (MVC + Identity + EF Core). See [docs/INCIDENT-PLATFORM-SPEC.md](docs/INCIDENT-PLATFORM-SPEC.md).
