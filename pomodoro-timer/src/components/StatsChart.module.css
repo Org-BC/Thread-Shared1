@@ -1,0 +1,36 @@
+.wrapper {
+  margin-top: 1.5rem;
+}
+
+.heading {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+.chart {
+  width: 100%;
+  height: auto;
+}
+
+.bar {
+  fill: #4a6cf7;
+}
+
+.value {
+  font-size: 10px;
+  fill: #1f2430;
+}
+
+.label {
+  font-size: 10px;
+  fill: #5b6275;
+}
+
+.axis {
+  stroke: #c9cdda;
+  stroke-width: 1;
+}
+
+.total {
+  margin: 0.25rem 0 0;
+}

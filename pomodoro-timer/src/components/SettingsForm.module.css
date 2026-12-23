@@ -1,0 +1,46 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 1.5rem;
+}
+
+.heading {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr 6rem;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  font-size: 0.9rem;
+}
+
+.field input {
+  padding: 0.35rem;
+}
+
+.error {
+  grid-column: 1 / -1;
+  color: #b3261e;
+  font-size: 0.85rem;
+}
+
+.check {
+  display: flex;
+  gap: 0.5rem;
+  font-size: 0.9rem;
+}
+
+.form button {
+  align-self: flex-start;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
+
+.saved {
+  color: #2e9e5b;
+  font-size: 0.9rem;
+}
