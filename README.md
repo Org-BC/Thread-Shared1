@@ -21,4 +21,10 @@ Set a license key with `dotnet user-secrets set Syncfusion:LicenseKey <key>` or 
 ## Implemented vs spec
 Done: create/track/search, severity with reason, assignment, acknowledge/start/resolve/close/reopen, timeline and comments, dashboard (MTTA, MTTR, SLA, reopen rate, workload, needs attention), in-app notifications, audit log (incident changes and logins), role-based access, optimistic concurrency.
 
-Not yet: email delivery, SignalR live updates, outbox, REST/JWT API, EF migrations (uses `EnsureCreated`), audit CSV export, notification preferences, auto-close job.
+Not yet: email delivery, SignalR live updates, outbox, JWT API, EF migrations (uses `EnsureCreated`), audit CSV export, notification preferences, auto-close job.
+
+## Task API (Task Management Application)
+- `GET|POST /api/tasks`, `GET|PUT|DELETE /api/tasks/{id}`. Sign in first with `POST /api/auth/login` (`userName`, `password`); then `GET /api/auth/me` and `POST /api/auth/logout`. Cookie auth, same as the web app.
+- Every create and update is validated and normalized by the Java task processor (`Code-Studio-Cloud-Agent-Testing-1/task-processor`). Its address is `TaskProcessing:BaseUrl` (default `http://127.0.0.1:8081/`).
+- Errors use the shared envelope `{ "error": { "code", "message", "details" } }` (see `@taskapp/shared`). Unauthenticated `/api` calls get `401` instead of a redirect.
+- Tasks live in the same SQLite database (`Tasks` table, created by `EnsureCreated`; an existing database file is not migrated).
