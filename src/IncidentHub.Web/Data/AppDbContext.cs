@@ -1,5 +1,6 @@
 using System.Text.Json;
 using IncidentHub.Domain;
+using IncidentHub.Web.TaskManagement;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -18,10 +19,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, IHttpContextAc
     public DbSet<IncidentActivity> Activities => Set<IncidentActivity>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<TaskItem> Tasks => Set<TaskItem>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
         base.OnModelCreating(b);
+        b.Entity<TaskItem>(e =>
+        {
+            e.Property(x => x.Title).HasMaxLength(200);
+            e.HasIndex(x => x.Status);
+        });
         b.Entity<Incident>(e =>
         {
             e.Property(x => x.Title).HasMaxLength(200);

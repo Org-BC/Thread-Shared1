@@ -1,6 +1,10 @@
 using IncidentHub.Domain;
+using IncidentHub.Web.Api;
 using IncidentHub.Web.Data;
 using IncidentHub.Web.Services;
+using IncidentHub.Web.TaskManagement;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -24,11 +28,27 @@ builder.Services.ConfigureApplicationCookie(o =>
     o.LoginPath = "/Account/Login";
     o.AccessDeniedPath = "/Account/Denied";
     o.Cookie.HttpOnly = true;
+    o.Events.OnRedirectToLogin = ctx => ApiAwareRedirect(ctx, StatusCodes.Status401Unauthorized);
+    o.Events.OnRedirectToAccessDenied = ctx => ApiAwareRedirect(ctx, StatusCodes.Status403Forbidden);
 });
 builder.Services.AddScoped(sp => new IncidentService(sp.GetRequiredService<AppDbContext>()));
 builder.Services.AddScoped(sp => new DashboardService(sp.GetRequiredService<AppDbContext>()));
+builder.Services.AddScoped<TaskService>();
+builder.Services.AddHttpClient<TaskProcessingClient>(c =>
+    c.BaseAddress = new Uri(builder.Configuration["TaskProcessing:BaseUrl"] ?? "http://127.0.0.1:8081/"));
 builder.Services.AddControllersWithViews(o => o.Filters.Add(new Microsoft.AspNetCore.Mvc.AutoValidateAntiforgeryTokenAttribute()));
 builder.Services.AddHealthChecks();
+
+static Task ApiAwareRedirect(RedirectContext<CookieAuthenticationOptions> ctx, int status)
+{
+    if (!ctx.Request.Path.StartsWithSegments("/api"))
+    {
+        ctx.Response.Redirect(ctx.RedirectUri);
+        return Task.CompletedTask;
+    }
+    ctx.Response.StatusCode = status;
+    return Task.CompletedTask;
+}
 
 var app = builder.Build();
 
@@ -53,9 +73,11 @@ app.Use(async (ctx, next) =>
 });
 app.UseStaticFiles();
 app.UseRouting();
+app.UseWhen(ctx => ctx.Request.Path.StartsWithSegments("/api"), api => api.UseMiddleware<ApiErrorMiddleware>());
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapHealthChecks("/health");
+app.MapControllers();
 app.MapControllerRoute("default", "{controller=Dashboard}/{action=Index}/{id?}");
 app.Run();
 
